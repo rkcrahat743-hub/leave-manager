@@ -403,6 +403,7 @@ body.is-admin .dash-kpi{border-top:3px solid #c99a2e}body.is-emp .dash-kpi{borde
 @keyframes lgShine{0%,55%{left:-60%}100%{left:130%}}
 @media (prefers-reduced-motion:reduce){#login::before,#login::after,#login .card,#login .card::before,#login .card::after,#login .card>*,.lgstat i,#login #lgGo::after{animation:none!important}}
 </style>
+<style>@media(max-width:700px){nav{flex-wrap:wrap!important;overflow:visible!important;gap:6px!important;padding:0 12px!important;border:0!important}nav button,nav button.on{flex:1 1 calc(50% - 6px)!important;white-space:normal!important;text-align:center!important;border:1px solid var(--bd)!important;border-radius:10px!important;padding:10px 8px!important}#bal{overflow-x:auto}#bal table{min-width:780px}}</style>
 </head>
 <body>
 <div id="bgfx" aria-hidden="true"><i></i><i></i><i></i><canvas id="bgc"></canvas></div>
@@ -641,7 +642,7 @@ function ld(k,d){try{return JSON.parse(localStorage.getItem(k)||d)}catch(e){retu
 function audit(a,t){try{var l=ld("rkc_audit","[]");l.unshift({at:new Date().toISOString(),by:S?S.name:"",a:a,t:t||""});localStorage.setItem("rkc_audit",JSON.stringify(l.slice(0,500)))}catch(e){}}
 function persist(){try{localStorage.setItem("rkc_recs",JSON.stringify(recs));localStorage.setItem("rkc_ov",JSON.stringify(ov));return true}catch(e){toast("Storage is full. Remove some uploaded files or old applications.");return false}}
 function emp(n){var e=EMPS.filter(function(e){return e[0]==n})[0];if(e&&!e[3])e[3]="Audit Associate";return e||[n,"",BASE,"Audit Associate"]}
-function persistEmps(){try{localStorage.setItem("rkc_emps",JSON.stringify(EMPS));return true}catch(e){toast("Could not save the employee list (storage full).");return false}}
+function persistEmps(){try{try{var _rm=JSON.parse(localStorage.getItem("rkc_removed")||"[]").filter(function(k){return !EMPS.some(function(e){return nkey(e[0])===k})});localStorage.setItem("rkc_removed",JSON.stringify(_rm))}catch(e){}localStorage.setItem("rkc_emps",JSON.stringify(EMPS));return true}catch(e){toast("Could not save the employee list (storage full).");return false}}
 function eid(n){var o=ov[n];return o&&o.id!=null?o.id:emp(n)[1]}
 function open0(n){var o=ov[n];if(!(o&&o.nv==1)){var b=novEnd(n);if(b!=null)return b}return o&&o.bal!=null?o.bal:emp(n)[2]}
 var CUT="2026-12-01",PRINS=[];try{PRINS=JSON.parse(localStorage.getItem("rkc_prins")||"[]")}catch(e){}
@@ -668,7 +669,8 @@ var SEED=[["101","MD. AKMAN RASUL MILU"],["102","HARBART DHRUBA BISWAS"],["103",
  window.SEEDMAP=SEED;
  if(!localStorage.getItem("rkc_desmig1")){EMPS.forEach(function(e){e[3]="Audit Associate"});try{localStorage.setItem("rkc_desmig1","1")}catch(e){}}
  if(!localStorage.getItem("rkc_idmig1")){try{var _ov=JSON.parse(localStorage.getItem("rkc_ov")||"{}");SEED.forEach(function(x){EMPS.forEach(function(e){if(nkey(e[0])===nkey(x[1])){e[1]=x[0];if(_ov[e[0]]&&_ov[e[0]].id!=null)delete _ov[e[0]].id}})});localStorage.setItem("rkc_ov",JSON.stringify(_ov));localStorage.setItem("rkc_idmig1","1")}catch(e){}}
- SEED.slice().reverse().forEach(function(x){if(!EMPS.some(function(e){return nkey(e[0])===nkey(x[1])||String(e[1])===x[0]}))EMPS.push([x[1],x[0],BASE,"Audit Associate"])});
+ var RMV=[];try{RMV=JSON.parse(localStorage.getItem("rkc_removed")||"[]")}catch(e){}
+ SEED.slice().reverse().forEach(function(x){if(RMV.indexOf(nkey(x[1]))<0&&!EMPS.some(function(e){return nkey(e[0])===nkey(x[1])||String(e[1])===x[0]}))EMPS.push([x[1],x[0],BASE,"Audit Associate"])});
  try{localStorage.setItem("rkc_emps",JSON.stringify(EMPS))}catch(e){}
  ADMINS=ld("rkc_admins",JSON.stringify(ADMINS));if(!Array.isArray(ADMINS))ADMINS=[{id:"Admin",name:"Admin"}];var validAdmins=[{id:"Admin",name:"Admin"}];ADMINS.forEach(function(a){if(!a||!a.id||String(a.id).toLowerCase()==="admin")return;var e=EMPS.filter(function(x){return String(eid(x[0])).toLowerCase()===String(a.id).toLowerCase()})[0];if(e&&!validAdmins.some(function(v){return String(v.id).toLowerCase()===String(a.id).toLowerCase()}))validAdmins.push({id:String(eid(e[0])),name:e[0]})});ADMINS=validAdmins;saveAdm();var ss=null;try{ss=JSON.parse(sessionStorage.getItem("rkc_sess")||"null")}catch(e){}if(ss&&(ss.role=="principal"||ss.role=="admin"?(ss.role=="principal"||ss.id=="Admin"||ss.promoted||(ss.employee&&String(ss.employee.role||"").toLowerCase()=="admin")||ADMINS.some(function(a){return a.id==ss.id})):EMPS.some(function(e){return e[0]==ss.name})))S=ss;
  recs=ld("rkc_recs","[]");ov=ld("rkc_ov","{}");snaps=ld("rkc_snaps","{}");(function(){var ch=0;Object.keys(snaps).forEach(function(k){if(k<"2026-12"){delete snaps[k];ch=1}});if(ch){try{localStorage.setItem("rkc_snaps",JSON.stringify(snaps))}catch(e){}}})();try{migrateFiles()}catch(e){}
@@ -719,7 +721,7 @@ function delEmp(i){if(!need())return;var e=EMPS[i];if(!e)return;var n=e[0];
  var c=recs.filter(function(r){return r.name==n}).length;
  $("dlgBody").innerHTML='<h3 style="margin-top:0">Remove '+esc(n)+'?</h3><p>'+(c?c+" leave application(s) exist for this employee. Choose what to do with them.":"This employee has no leave applications.")+'</p><div class="row">'+(c?'<button class="btn dg" onclick="doDelEmp('+i+',true)">Remove employee and delete applications</button><button class="btn s" onclick="doDelEmp('+i+',false)">Remove employee, keep applications</button>':'<button class="btn dg" onclick="doDelEmp('+i+',false)">Remove employee</button>')+'<button class="btn s" onclick="$(\'dlg\').close()">Cancel</button></div>';$("dlg").showModal()}
 async function doDelEmp(i,withRecs){if(!need())return;var n=EMPS[i][0],id=String(eid(n)),bkE=EMPS.slice(),bkR=recs.slice(),bkO=JSON.stringify(ov);try{if(S&&S.appwriteSession){if(withRecs){for(var j=0;j<recs.length;j++){if(recs[j].name===n&&recs[j].cloudId)await rkcApi({action:"application.delete",sessionToken:S.appwriteSession.sessionToken,rowId:recs[j].cloudId})}}await rkcApi({action:"employee.delete",sessionToken:S.appwriteSession.sessionToken,employeeId:id})}}catch(e){toast("Could not remove employee from this device: "+(e.message||"Cloud error"));return}
- EMPS.splice(i,1);delete ov[n];if(withRecs)recs=recs.filter(function(r){return r.name!=n});
+ EMPS.splice(i,1);try{var _r0=JSON.parse(localStorage.getItem("rkc_removed")||"[]");_r0.push(nkey(n));localStorage.setItem("rkc_removed",JSON.stringify(_r0))}catch(e){}delete ov[n];if(withRecs)recs=recs.filter(function(r){return r.name!=n});
  if(!persistEmps()||!persist()){EMPS=bkE;recs=bkR;ov=JSON.parse(bkO);toast("Cloud record removed, but local storage could not be updated. Refresh and sync again.");return}
  if(withRecs)bkR.filter(function(r){return r.name==n}).forEach(dropFiles);$("dlg").close();refreshAll();toast(n+" removed from this device")}
 function pick(){var e=emp($("emp").value);$("des").value=e[3];$("eid").value=eid(e[0])||"—";stats()}
