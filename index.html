@@ -540,6 +540,7 @@ function slCell(i){return"<b>"+(EMPS.length-i)+"</b>"}
 /* ===== Cloud sync (Google Sheet via Apps Script). Secret must match Apps Script SECRET ===== */
 (function(){
 var CU="https://script.google.com/macros/s/AKfycbzZaBGL0UVp3AmR7JIIPJ0FRL-lI3fYdDYOyOPHQHh6kwsmabyq0MxC7Ftea6pgfUpelQ/exec",CS="APNAR_SECRET_EKHANE_LIKHUN";
+window.RKC_CU=CU;window.RKC_CS=CS;
 var WHOLE=["rkc_emps","rkc_admins","rkc_prins","rkc_removed","rkc_empOrder","rkc_noTs","rkc_noStart","rkc_nov26","rkc_snaps"];
 var busy=false,inited=null,lastNet=0,failN=0,pill=null,ready=false;
 function g(k,d){try{var v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
@@ -835,6 +836,7 @@ async function save(){
   await Promise.all(fl.map(function(f){return DOCDB.put(f.id,f.blob)}));
   var r={n:Date.now(),employeeId:String(eid(n)||S.id),name:n,dates:dmode()=="multi"?mdates.slice():null,admId:admIdOf($("adm").value),admName:admNm($("adm").value),des:$("des").value,doa:$("doa").value,type:sel(),other:$("other").value,from:$("from").value,to:$("to").value,days:d,reason:reasonVal(),addr:$("addr").value,tel:$("tel").value,hand:$("hand").value,duties:$("duties").value,med:$("dMed").checked,oth:$("dOth").checked?$("dOthTx").value||"Yes":"",files:fl.map(function(f){return{n:f.n,t:f.t,id:f.id,sz:f.sz,ty:f.ty}}),xt:document.querySelector("input[name=xt]:checked").value,xDates:$("xDates").value,xDays:$("xDays").value,rem:$("rem").value,no:String(nextAppNo()),status:"Pending",balBefore:bal(n),allowed:d,adj:0,sig:{},ap:{},hr:{}};
   autoHR(r);recs.unshift(r);if(!persist()){recs.shift();fl.forEach(function(f){DOCDB.del(f.id)});return}
+  try{if(window.rkcMailNotify)window.rkcMailNotify(r)}catch(_me){}
   try{var cloud=await rkcApi({action:"application.create",sessionToken:S.appwriteSession.sessionToken,localId:String(r.n),employeeId:r.employeeId,leaveType:r.type,startDate:r.from,endDate:r.to,totalDays:r.days,reason:cloudReason(r)});r.cloudId=cloud.row&&cloud.row.$id||"";persist();toast("Application saved to this device.")}catch(cloudErr){toast("Application saved on this device; Cloud Sync pending. "+(cloudErr.message||""))}
   audit("Submitted application",r.name+" · "+r.type+" · "+r.days+"d");clr();tab("records");showTick("Application submitted successfully");
  }catch(e){fl.forEach(function(f){DOCDB.del(f.id)});toast("Could not save the application or its files. Browser storage may be full or blocked.")}
@@ -2158,5 +2160,74 @@ function CUR_REQ(r){return reqSet(r).length}
 })();
 </script>
 
+<script>
+/* ===== Instant email notification (Principal + Admin) with official PDF =====
+   Added feature. Does not change any existing function.
+   Flow: Submit -> saved locally (as before) -> same sheet()/html2canvas/jsPDF pipeline builds the PDF
+   in the background -> POST to Apps Script "leave.notify" -> Gmail sends it.
+   Failures never block the application; unsent ones are retried automatically. */
+(function(){
+var MQ="rkc_mailq",MS="rkc_mailsent",busyM=false;
+function jl(k,d){try{return JSON.parse(localStorage.getItem(k)||"")||d}catch(e){return d}}
+function sl(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function sent(id){return !!jl(MS,{})[id]}
+function markSent(id){var m=jl(MS,{});m[id]=Date.now();var ks=Object.keys(m);if(ks.length>300){ks.sort(function(a,b){return m[a]-m[b]}).slice(0,ks.length-300).forEach(function(k){delete m[k]})}sl(MS,m)}
+function qAdd(id){var q=jl(MQ,[]);if(q.indexOf(id)<0){q.push(id);sl(MQ,q)}}
+function qDel(id){sl(MQ,jl(MQ,[]).filter(function(x){return x!==id}))}
+function b64(blob){return new Promise(function(res,rej){var f=new FileReader();f.onload=function(){res(String(f.result).split(",")[1]||"")};f.onerror=function(){rej(new Error("read"))};f.readAsDataURL(blob)})}
+
+/* Same layout as the PDF button (sheet(r) -> html2canvas -> jsPDF), but returns a Blob and is a little lighter for speed */
+async function mailPdf(r){
+ if(!window.html2canvas||!window.jspdf)throw new Error("PDF tools not loaded");
+ var el=document.getElementById("sheet");
+ el.innerHTML=sheet(r);
+ el.style.cssText="display:block;position:fixed;left:-9999px;top:0";
+ try{
+  try{await Promise.all(["14px Carlito","bold 14px Carlito","bold 14px Tinos","14px Tinos","bold 14px Arimo"].map(function(f){return document.fonts.load(f)}))}catch(e){}
+  var pg=el.querySelectorAll(".pg"),W=595.28,H=841.89,doc=new jspdf.jsPDF({unit:"pt",format:"a4",compress:true});
+  for(var k=0;k<pg.length;k++){
+   var c=await html2canvas(pg[k],{scale:1.6,backgroundColor:"#ffffff",logging:false});
+   var w=W,h=c.height*W/c.width;if(h>H){w=W*H/h;h=H}
+   if(k)doc.addPage();doc.addImage(c.toDataURL("image/jpeg",.85),"JPEG",(W-w)/2,0,w,h,undefined,"FAST")}
+  return doc.output("blob")
+ }finally{el.style.cssText="";el.innerHTML=""}
+}
+
+function fdate(x){try{return fd(x)}catch(e){return x||""}}
+async function send(r){
+ var pdf=await mailPdf(r),data=await b64(pdf);
+ var fname="Leave_Application_"+String(r.no||r.n).replace(/[^A-Za-z0-9]+/g,"_")+"_"+String(r.name).replace(/[^A-Za-z0-9]+/g,"_")+".pdf";
+ if(!window.RKC_CU||!window.RKC_CS)throw new Error("Cloud URL/secret not available");
+ var res=await fetch(window.RKC_CU,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},
+  body:JSON.stringify({secret:window.RKC_CS,action:"leave.notify",appId:String(r.n),pdfName:fname,pdfBase64:data,
+   info:{no:r.no||"",name:r.name,des:r.des||"",type:r.type,from:fdate(r.from),to:fdate(r.to),days:r.days,doa:fdate(r.doa),reason:r.reason||""}})});
+ var d=await res.json();
+ if(!d||!d.success)throw new Error((d&&d.message)||"Mail error");
+ return d
+}
+
+async function run(id){
+ if(busyM)return false;
+ var r=(window.recs||[]).filter(function(x){return String(x.n)===String(id)})[0];
+ if(!r||r.status!=="Pending"||sent(String(id))){qDel(String(id));return true}
+ busyM=true;
+ try{await send(r);markSent(String(id));qDel(String(id));return true}
+ catch(e){console.warn("Mail notify:",e&&e.message);qAdd(String(id));return false}
+ finally{busyM=false}
+}
+
+/* called by save() right after the application is stored; never awaited, never throws */
+window.rkcMailNotify=function(r){
+ var id=String(r.n);qAdd(id);
+ setTimeout(function(){run(id)},0)
+};
+
+/* retry anything still unsent (offline / temporary Google error) */
+function retry(){var q=jl(MQ,[]);if(!q.length||!navigator.onLine)return;
+ (function next(i){if(i>=q.length)return;run(q[i]).then(function(){next(i+1)})})(0)}
+window.addEventListener("online",function(){setTimeout(retry,1500)});
+setTimeout(retry,12000);setInterval(retry,120000);
+})();
+</script>
 </body>
 </html>
