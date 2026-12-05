@@ -537,6 +537,74 @@ function slCell(i){return"<b>"+(EMPS.length-i)+"</b>"}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
 <script>
+/* ===== Cloud sync (Google Sheet via Apps Script). Secret must match Apps Script SECRET ===== */
+(function(){
+var CU="https://script.google.com/macros/s/AKfycbzZaBGL0UVp3AmR7JIIPJ0FRL-lI3fYdDYOyOPHQHh6kwsmabyq0MxC7Ftea6pgfUpelQ/exec",CS="APNAR_SECRET_EKHANE_LIKHUN";
+var WHOLE=["rkc_emps","rkc_admins","rkc_prins","rkc_removed","rkc_empOrder","rkc_noTs","rkc_noStart","rkc_nov26","rkc_snaps"];
+var busy=false,inited=null,lastNet=0,failN=0,pill=null,ready=false;
+function g(k,d){try{var v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}}
+function jp(s,d){try{var v=JSON.parse(s);return v==null?d:v}catch(e){return d}}
+function items(){var o={};
+ WHOLE.forEach(function(k){var v=g(k,null);if(v!=null&&v.length<45000)o["k:"+k]=v});
+ jp(g("rkc_recs","[]"),[]).forEach(function(r){if(r&&r.n!=null){var v=JSON.stringify(r);if(v.length<45000)o["rec:"+r.n]=v}});
+ var ov=jp(g("rkc_ov","{}"),{});Object.keys(ov).forEach(function(n){o["ov:"+n]=JSON.stringify(ov[n])});
+ var pw=jp(g("rkc_pw","{}"),{});Object.keys(pw).forEach(function(n){o["pw:"+n]=JSON.stringify(pw[n])});
+ return o}
+function diff(cur,cs){var ch=[];Object.keys(cur).forEach(function(k){if(cs[k]!==cur[k])ch.push({k:k,v:cur[k]})});
+ Object.keys(cs).forEach(function(k){if(!(k in cur))ch.push({k:k,v:""})});return ch}
+function call(p){p.secret=CS;return fetch(CU,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(p)}).then(function(r){return r.json()}).then(function(d){if(!d||!d.success)throw new Error((d&&d.message)||"Cloud error");return d})}
+function apply(rows,cs){var t={},R=null,O=null,P=null;
+ rows.forEach(function(x){var k=x.k,v=x.v==null?"":String(x.v),i=k.indexOf(":"),ty=k.slice(0,i),id=k.slice(i+1);
+  if(ty==="meta")return;
+  if(v===""?!(k in cs):cs[k]===v)return;
+  if(ty==="k"){if(v==="")localStorage.removeItem(id);else localStorage.setItem(id,v);t[id]=1}
+  else if(ty==="rec"){R=R||jp(g("rkc_recs","[]"),[]);R=R.filter(function(r){return String(r.n)!==id});if(v!=="")R.push(JSON.parse(v));t.rkc_recs=1}
+  else if(ty==="ov"){O=O||jp(g("rkc_ov","{}"),{});if(v==="")delete O[id];else O[id]=JSON.parse(v);t.rkc_ov=1}
+  else if(ty==="pw"){P=P||jp(g("rkc_pw","{}"),{});if(v==="")delete P[id];else P[id]=JSON.parse(v);t.rkc_pw=1}
+  if(v==="")delete cs[k];else cs[k]=v});
+ if(R){R.sort(function(a,b){return (+b.n||0)-(+a.n||0)});localStorage.setItem("rkc_recs",JSON.stringify(R))}
+ if(O)localStorage.setItem("rkc_ov",JSON.stringify(O));
+ if(P)localStorage.setItem("rkc_pw",JSON.stringify(P));
+ return t}
+function live(t){try{
+ if(t.rkc_recs&&typeof recs!=="undefined")recs=jp(g("rkc_recs","[]"),[]);
+ if(t.rkc_ov&&typeof ov!=="undefined")ov=jp(g("rkc_ov","{}"),{});
+ if(t.rkc_emps&&typeof EMPS!=="undefined")EMPS=jp(g("rkc_emps","[]"),EMPS);
+ if(t.rkc_admins&&typeof ADMINS!=="undefined"){var a=jp(g("rkc_admins","[]"),null);if(Array.isArray(a)&&a.length)ADMINS=a}
+ if(t.rkc_prins&&typeof PRINS!=="undefined")PRINS=jp(g("rkc_prins","[]"),PRINS);
+ if(t.rkc_snaps&&typeof snaps!=="undefined")snaps=jp(g("rkc_snaps","{}"),snaps);
+ if(Object.keys(t).length&&typeof S!=="undefined"&&S&&!document.querySelector("dialog[open]")&&typeof refreshAll==="function")refreshAll()
+}catch(e){console.warn("cloud live",e)}}
+function say(msg,warn){if(!pill){pill=document.createElement("div");pill.style.cssText="position:fixed;left:10px;bottom:10px;z-index:99998;padding:7px 12px;border-radius:18px;font:12px/1.3 system-ui,sans-serif;color:#fff;box-shadow:0 2px 8px #0005;max-width:80vw;display:none;cursor:pointer";document.body.appendChild(pill)}
+ if(!msg){pill.style.display="none";return}pill.textContent=msg;pill.style.background=warn?"#b3261e":"#c26a00";pill.style.display="block"}
+function showUp(){var ok=false;try{ok=inited===false&&typeof S!=="undefined"&&S&&String(S.id).toLowerCase()==="admin"&&S.role==="admin"}catch(e){}
+ if(ok){say("☁ Upload this device's data to cloud (first time only)");pill.onclick=upload}else if(!failN)say("")}
+async function upload(){if(!confirm("Ei device er shob data cloud e upload hobe. Shudhu prothombar, shudhu main computer theke korun. Chalan?"))return;
+ try{var cur=items(),ks=Object.keys(cur),ch=ks.map(function(k){return{k:k,v:cur[k]}});ch.push({k:"meta:init",v:"1"});
+  for(var i=0;i<ch.length;i+=60){await call({action:"db.sync",since:0,changes:ch.slice(i,i+60)})}
+  localStorage.setItem("rkc_cs",JSON.stringify(cur));localStorage.setItem("rkc_cs_t","0");inited=true;say("");alert("Cloud upload sesh. Ekhon shob device ek data dekhbe.")}
+ catch(e){alert("Upload hoyni: "+e.message)}}
+async function sync(){if(busy||!ready)return;busy=true;
+ try{var cs=jp(g("rkc_cs",null),null),since=+g("rkc_cs_t","0")||0;
+  if(!cs){var d0=await call({action:"db.sync",since:0,changes:[]});inited=!!d0.inited;
+   if(inited){["rkc_emps","rkc_admins","rkc_prins","rkc_removed","rkc_empOrder","rkc_noTs","rkc_noStart","rkc_nov26","rkc_snaps","rkc_recs","rkc_ov","rkc_pw"].forEach(function(k){localStorage.removeItem(k)});
+    var c0={},t0=apply(d0.rows||[],c0);localStorage.setItem("rkc_cs",JSON.stringify(c0));localStorage.setItem("rkc_cs_t",String(d0.max||0));live(t0)}}
+  else{var cur=items(),ch=diff(cur,cs);
+   var d=await call({action:"db.sync",since:since,changes:ch});inited=!!d.inited;
+   ch.forEach(function(c){if(c.v==="")delete cs[c.k];else cs[c.k]=c.v});
+   var t=apply(d.rows||[],cs);localStorage.setItem("rkc_cs",JSON.stringify(cs));localStorage.setItem("rkc_cs_t",String(d.max||since));live(t)}
+  failN=0;lastNet=Date.now();showUp()}
+ catch(e){failN++;if(failN>=2)say("☁ Sync problem: "+e.message+" (retrying)",true);console.warn("cloud sync",e)}
+ finally{busy=false}}
+function localChanged(){var cs=jp(g("rkc_cs",null),null);if(!cs)return false;return diff(items(),cs).length>0}
+window.cloudBoot=function(){var ov0=document.createElement("div");ov0.style.cssText="position:fixed;inset:0;z-index:2147483000;background:#0b1220;color:#fff;display:flex;align-items:center;justify-content:center;font:16px system-ui,sans-serif";ov0.textContent="Loading data...";document.body.appendChild(ov0);
+ ready=true;
+ return Promise.race([sync(),new Promise(function(r){setTimeout(r,10000)})]).catch(function(){}).then(function(){ov0.remove();
+  setInterval(function(){if(document.visibilityState==="hidden")return;if(localChanged()||Date.now()-lastNet>20000)sync()},2000);
+  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")sync()});window.addEventListener("online",sync)})}
+})();
+</script>
+<script>
 var BASE=180,AA="Audit Associate",PASS="123456",S=null,ADMINS=[{id:"Admin",name:"Admin"}],mdates=[];
 // Paste the public rkc-auth-manager Function domain URL here. Never put an Appwrite API key in this file.
 var RKC_FUNCTION_URL="local://rkc";
@@ -992,7 +1060,7 @@ function repInit(){$("hlogo").src=LOGO;
  $("bPr").onclick=function(){doPrint(balHTML())};$("bCsv").onclick=function(){saveFile("Leave_Balance_"+today()+".csv",balCsv(),"text/csv;charset=utf-8")};
  $("aeAdd").onclick=addEmp;["aeN","aeD","aeI","aePw","aeB"].forEach(function(id){$(id).addEventListener("keydown",function(e){if(e.key=="Enter")addEmp()})});
  document.querySelector('nav button[data-t="rep"]').addEventListener("click",function(){try{localStorage.setItem("rkc_seen",lastYm())}catch(e){}banner()});render()}
-init();repInit();
+cloudBoot().then(function(){init();repInit()});
 </script>
 <script>
 // JSON ব্যাকআপ/রিস্টোর + Excel এক্সপোর্ট (Balances ট্যাবে যোগ হয়, শুধু Admin দেখে)
