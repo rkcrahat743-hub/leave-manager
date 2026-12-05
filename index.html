@@ -4,7 +4,7 @@
 <meta name="generator" content="MFRX">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Carlito:wght@400;700&family=Tinos:wght@400;700&family=Arimo:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Carlito:wght@400;700&family=Tinos:wght@400;700&family=Arimo:wght@700&display=swap" media="print" onload="this.media='all'">
 <title>R K Chowdhury &amp; Co. | Leave Manager</title>
 <style>
 :root{--bg:#f6f5f1;--sf:#fff;--tx:#1c1b18;--mu:#6b685f;--bd:#dedbd2;--ac:#1f5f4a;--ac2:#e3f0ea;--wr:#b4530f;--rd:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -242,7 +242,7 @@ main{max-width:1240px}.dash-head,.cal-head{display:flex;align-items:center;justi
 @media(max-width:420px){main{padding-left:10px;padding-right:10px}.dash-kpi{padding:12px}.dash-kpi b{font-size:22px}.profile-card{grid-template-columns:1fr 1fr}.cal-cell{min-height:60px}.cal-chip{display:none}}
 
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#12315a">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%230e2748%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%232f6db5%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22y%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23ffe29a%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23d49a2a%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%2264%22%20height=%2264%22%20rx=%2215%22%20fill=%22url(%23g)%22/%3E%3Crect%20x=%2212%22%20y=%2217%22%20width=%2240%22%20height=%2235%22%20rx=%227%22%20fill=%22%23fff%22/%3E%3Cpath%20d=%22M12%2024a7%207%200%200%201%207-7h26a7%207%200%200%201%207%207v4H12z%22%20fill=%22url(%23y)%22/%3E%3Crect%20x=%2221%22%20y=%2210%22%20width=%225%22%20height=%2212%22%20rx=%222.5%22%20fill=%22%23fff%22/%3E%3Crect%20x=%2238%22%20y=%2210%22%20width=%225%22%20height=%2212%22%20rx=%222.5%22%20fill=%22%23fff%22/%3E%3Cpath%20d=%22M22%2040l7%207%2014-15%22%20fill=%22none%22%20stroke=%22%231f9d78%22%20stroke-width=%226%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3C/svg%3E">
@@ -533,9 +533,9 @@ function slCell(i){return"<b>"+(EMPS.length-i)+"</b>"}
  };
 })();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
 <script>
 /* ===== Cloud sync (Google Sheet via Apps Script). Secret must match Apps Script SECRET ===== */
 (function(){
@@ -592,16 +592,27 @@ async function sync(){if(busy||!ready)return;busy=true;
   else{var cur=items(),ch=diff(cur,cs);
    var d=await call({action:"db.sync",since:since,changes:ch});inited=!!d.inited;
    ch.forEach(function(c){if(c.v==="")delete cs[c.k];else cs[c.k]=c.v});
-   var t=apply(d.rows||[],cs);localStorage.setItem("rkc_cs",JSON.stringify(cs));localStorage.setItem("rkc_cs_t",String(d.max||since));live(t)}
+   var t=apply(d.rows||[],cs);localStorage.setItem("rkc_cs",JSON.stringify(cs));localStorage.setItem("rkc_cs_t",String(d.max||since));live(t);try{if(t.rkc_recs&&window.rkcNotifCheck)window.rkcNotifCheck()}catch(ne){}}
   failN=0;lastNet=Date.now();showUp()}
  catch(e){failN++;if(failN>=2)say("☁ Sync problem: "+e.message+" (retrying)",true);console.warn("cloud sync",e)}
- finally{busy=false}}
-function localChanged(){var cs=jp(g("rkc_cs",null),null);if(!cs)return false;return diff(items(),cs).length>0}
-window.cloudBoot=function(){var ov0=document.createElement("div");ov0.style.cssText="position:fixed;inset:0;z-index:2147483000;background:#0b1220;color:#fff;display:flex;align-items:center;justify-content:center;font:16px system-ui,sans-serif";ov0.textContent="Loading data...";document.body.appendChild(ov0);
+ finally{busy=false;memoRaw=null}}
+var memoRaw=null,memoRes=false;
+function rawSig(){var x="";WHOLE.forEach(function(k){x+=g(k,"")+"|"});return x+g("rkc_recs","")+"|"+g("rkc_ov","")+"|"+g("rkc_pw","")}
+function localChanged(){if(g("rkc_cs",null)==null)return false;var raw=rawSig();if(raw===memoRaw)return memoRes;var cs=jp(g("rkc_cs",null),null);if(!cs)return false;memoRes=diff(items(),cs).length>0;memoRaw=raw;return memoRes}
+window.cloudBoot=function(){
  ready=true;
- return Promise.race([sync(),new Promise(function(r){setTimeout(r,10000)})]).catch(function(){}).then(function(){ov0.remove();
-  setInterval(function(){if(document.visibilityState==="hidden")return;if(localChanged()||Date.now()-lastNet>20000)sync()},2000);
-  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")sync()});window.addEventListener("online",sync)})}
+ var cached=g("rkc_cs",null)!=null,p=sync();window.rkcBootSync=p;
+ function poll(){
+  setInterval(function(){
+   var vis=document.visibilityState!=="hidden",lg=false;try{lg=typeof S!=="undefined"&&!!S}catch(e){}
+   var gap=lg?(vis?4000:12000):20000;
+   if(localChanged()||Date.now()-lastNet>gap)sync()},1500);
+  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")sync()});window.addEventListener("online",sync)}
+ if(cached){poll();return Promise.resolve()}
+ var ov0=document.createElement("div");ov0.style.cssText="position:fixed;inset:0;z-index:2147483000;background:#0b1220;color:#fff;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;font:16px system-ui,sans-serif";
+ ov0.innerHTML='<div style="width:34px;height:34px;border:4px solid #ffffff33;border-top-color:#5aa9ff;border-radius:50%;animation:rkcsp .8s linear infinite"></div><div>Loading data...</div><style>@keyframes rkcsp{to{transform:rotate(360deg)}}</style>';
+ document.body.appendChild(ov0);
+ return Promise.race([p,new Promise(function(r){setTimeout(r,6000)})]).catch(function(){}).then(function(){ov0.remove();poll()})}
 })();
 </script>
 <script>
@@ -644,6 +655,7 @@ async function doLogin(){
  if(!RKC_FUNCTION_URL){m.textContent="Login is not available.";return}
  btn.disabled=true;btn.textContent="Signing in…";
  try{
+  if(window.rkcBootSync)await Promise.race([window.rkcBootSync,new Promise(function(r){setTimeout(r,3000)})]).catch(function(){});
   var isPrimaryAdmin=rawId.toUpperCase()==="ADMIN";
   var payload=isPrimaryAdmin?{action:"admin.login",adminId:rawId,password:pw}:{action:"employee.login",employeeId:rawId,password:pw};
   var response=await fetch(RKC_FUNCTION_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(payload)});
@@ -1756,12 +1768,26 @@ function events(){var ev=[];recs.forEach(function(r){
  if(isPrin()){if(r.status==="Pending"&&toPrin(r))ev.push({k:"p"+r.n,t:"New application for Principal",m:r.name+" · "+r.type+" · "+r.days+" day(s) · "+fd(r.from)})}
  else if(isAdm()){if(r.status==="Pending"&&!toPrin(r)&&r.name!==S.name)ev.push({k:"a"+r.n,t:"New leave application",m:r.name+" · "+r.type+" · "+r.days+" day(s)"})}
  else if(S&&r.name===S.name&&r.status!=="Pending"){var l=stLabel(r);ev.push({k:"e"+r.n+l,t:"Your application: "+l,m:r.type+" · "+fd(r.from)+" → "+fd(r.to)+(noteTxt(r.ap&&r.ap.cm)?" · "+noteTxt(r.ap.cm):"")})}});return ev}
-function beep(){try{var c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.08;o.start();setTimeout(function(){o.stop();c.close()},220)}catch(e){}}
+var AC=null,pendAl=false;
+function audioUnlock(){try{if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(!C)return;AC=new C()}
+ if(AC.state==="suspended")AC.resume().then(function(){if(pendAl){pendAl=false;beep()}});else if(pendAl){pendAl=false;beep()}}catch(e){}
+ try{if(S&&window.Notification&&Notification.permission==="default"&&!sessionStorage.getItem("rkc_np")){sessionStorage.setItem("rkc_np","1");Notification.requestPermission()}}catch(e){}}
+["pointerdown","touchstart","keydown","click"].forEach(function(ev){document.addEventListener(ev,audioUnlock,{passive:true})});
+function tone(f,t0,d,v){var o=AC.createOscillator(),o2=AC.createOscillator(),g=AC.createGain();o.type="sine";o.frequency.value=f;o2.type="triangle";o2.frequency.value=f*2;
+ var g2=AC.createGain();g2.gain.value=.25;o2.connect(g2);g2.connect(g);o.connect(g);g.connect(AC.destination);
+ g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(v,t0+.03);g.gain.exponentialRampToValueAtTime(.0001,t0+d);o.start(t0);o2.start(t0);o.stop(t0+d+.05);o2.stop(t0+d+.05)}
+function beep(){try{if(navigator.vibrate)navigator.vibrate([300,150,300,150,500])}catch(e){}
+ try{if(!AC||AC.state!=="running"){pendAl=true;audioUnlock();return}
+  var t=AC.currentTime+.05,seq=[784,988,1175,1568,1175,988];
+  for(var r=0;r<3;r++){seq.forEach(function(f,i){tone(f,t+r*1.5+i*.16,.55,.32)});tone(1568,t+r*1.5+1.0,.45,.28)}}catch(e){}}
+function sysNotif(title,body){try{if(!window.Notification||Notification.permission!=="granted")return;
+ var o={body:body,tag:"rkc-leave",renotify:true,requireInteraction:true,vibrate:[300,150,300,150,500]};
+ var fb=function(){try{var n=new Notification(title,o);n.onclick=function(){try{window.focus();n.close()}catch(e){}}}catch(e){}};
+ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration){navigator.serviceWorker.getRegistration().then(function(reg){if(reg&&reg.showNotification)reg.showNotification(title,o).catch(fb);else fb()}).catch(fb)}else fb()}catch(e){}}
 function unread(st,ev){return st.log.filter(function(l){return!l.read&&ev.some(function(e){return e.k===l.k})})}
 window.rkcNotifCheck=function(){if(!S)return;var st=nload(),ev=events(),fresh=ev.filter(function(e){return!st.log.some(function(l){return l.k===e.k})});
  fresh.forEach(function(e){e.at=Date.now();e.read=false;st.log.unshift(e)});st.log=st.log.slice(0,60);nsave(st);
- if(fresh.length){var t=fresh.length===1?fresh[0].t+": "+fresh[0].m:fresh.length+" new notifications";toast("🔔 "+t);beep();
-  try{if(window.Notification&&Notification.permission==="granted")new Notification("R K Chowdhury & Co.",{body:t})}catch(e){}}
+ if(fresh.length){var t=fresh.length===1?fresh[0].t+": "+fresh[0].m:fresh.length+" new notifications";toast("🔔 "+t);beep();sysNotif("R K Chowdhury & Co.",t)}
  bellUpdate()};
 function bellUpdate(){var b=$("bellBtn");if(!b)return;b.style.display=S?"inline-block":"none";if(!S)return;var n=unread(nload(),events()).length;var bd=b.querySelector("b");bd.textContent=n;bd.hidden=!n;document.title=(n?"("+n+") ":"")+"R K Chowdhury & Co."}
 function bellOpen(){var p=$("bellPanel");if(!p.hidden){p.hidden=true;return}var st=nload(),ev=events();
@@ -1895,7 +1921,7 @@ var BK_SECRET="APNAR_SECRET_EKHANE_LIKHUN"; /* Apps Script er SECRET er shathe h
    last=js;if(pill)pill.style.display="none"
   }catch(e){nextTry=Date.now()+30000;say("Sheet backup FAILED: "+(e&&e.message||e)+" (click to retry)",true);console.warn("Sheet backup:",e)}
   finally{busy=false}}
- setInterval(tick,2000);
+ setInterval(tick,10000);
  ["persist","persistEmps"].forEach(function(nm){var f=window[nm];if(typeof f!=="function")return;
   window[nm]=function(){var r=f.apply(this,arguments);setTimeout(tick,300);return r}});
 })();
