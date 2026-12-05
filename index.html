@@ -837,6 +837,9 @@ function syncSnaps(){var lm=lastYm(),ch=false;monthsList().forEach(function(ym){
  if(ch){try{localStorage.setItem("rkc_snaps",JSON.stringify(snaps))}catch(e){}}}
 function fillMonths(sel,all){var v=sel.value,ms=monthsList();sel.innerHTML=(all?'<option value="">All months</option>':"")+ms.map(function(m){return'<option value="'+m+'">'+mname(m)+(m==curYm()?" (current)":"")+"</option>"}).join("");
  sel.value=(v&&(ms.indexOf(v)>=0||(all&&v==="")))?v:(all?"":curYm())}
+function recSections(rows,tbl){var pend=rows.filter(function(o){return o.r.status=="Pending"}),appr=rows.filter(function(o){return o.r.status=="Approved"}),oth=rows.filter(function(o){return o.r.status!="Pending"&&o.r.status!="Approved"});
+ var sec=function(t,cls,rs){return rs.length?'<div class="rec-sec"><div class="sh">'+t+' <span class="tag '+cls+'">'+rs.length+'</span></div>'+tbl(rs)+'</div>':""};
+ return(!pend.length&&!fst?'<div class="rec-sec"><div class="sh">Pending applications <span class="tag Pending">0</span></div><p class="muted">No pending applications.</p></div>':sec("Pending applications","Pending",pend))+sec("Approved applications","Approved",appr)+sec("Rejected / Cancelled","Rejected",oth)}
 function render(){syncSnaps();
  var t=today(),cm=curYm(),pend=recs.filter(function(r){return mine(r)&&r.status=="Pending"}).length,
  appsM=recs.filter(function(r){return mine(r)&&r.from.slice(0,7)<=cm&&r.to.slice(0,7)>=cm}).length,
@@ -845,7 +848,7 @@ function render(){syncSnaps();
  $("kpis").innerHTML=[[pend,"Pending approval"],[appsM,"Applications this month"],[daysM,"Approved days this month"],[onl,"On leave today"]].map(function(x){return'<div class="kpi"><b>'+x[0]+"</b><span>"+x[1]+"</span></div>"}).join("");
  fillMonths($("fm"),true);fmo=$("fm").value;
  var rows=recs.map(function(r,i){return{r:r,i:i}}).filter(function(o){var r=o.r;return mine(r)&&(!fq||r.name.toLowerCase().indexOf(fq)>=0)&&(!fst||r.status==fst)&&(!fmo||(r.from.slice(0,7)<=fmo&&r.to.slice(0,7)>=fmo))});
- $("recList").innerHTML=rows.length?"<table><tr><th>No</th><th>Employee</th><th>Type</th><th>Period</th><th>Days</th><th>Files</th><th>Status</th><th>Actions</th></tr>"+rows.map(function(o){var r=o.r,i=o.i;return"<tr><td>"+esc(r.no||"")+'</td><td class="nm">'+esc(r.name)+"<small>"+esc(r.des)+(r.admName?" · Admin: "+esc(r.admName):"")+"</small></td><td>"+esc(r.type)+"</td><td>"+(r.dates?esc(dtxt(r.dates)):fd(r.from)+" → "+fd(r.to))+"</td><td>"+dayTxt(r)+"</td><td>"+(r.files.length?'<a href="#" class="doc-link" onclick="event.preventDefault();rkcFiles('+i+')">📎 '+r.files.length+'</a>':"—")+'</td><td><span class="tag '+stLabel(r)+'">'+stLabel(r)+'</span></td><td class="row">'+(isAdm()?'<button class="btn'+(r.status=="Pending"?'':' s')+' sm" onclick="review('+i+')">'+(r.status=="Pending"?'Review &amp; Approve':'Review')+'</button>':"")+(isAdm()&&r.status=="Approved"?'<button class="btn s sm dg" onclick="cancelApproved('+i+')">Cancel approval</button>':"")+'<button class="btn s sm" onclick="pr('+i+')">Print</button><button class="btn s sm" onclick="pdf('+i+')">PDF</button><button class="btn s sm'+(pendDel==i?" dg":"")+'" onclick="del('+i+')">'+(pendDel==i?"Confirm delete?":"Delete")+"</button></td></tr>"}).join("")+"</table>":'<p style="color:var(--mu)">'+(recs.length?"No applications match the filters.":"No applications yet.")+"</p>";
+ $("recList").innerHTML=rows.length?recSections(rows,function(rs){return "<table><tr><th>No</th><th>Employee</th><th>Type</th><th>Period</th><th>Days</th><th>Files</th><th>Status</th><th>Actions</th></tr>"+rs.map(function(o){var r=o.r,i=o.i;return"<tr><td>"+esc(r.no||"")+'</td><td class="nm">'+esc(r.name)+"<small>"+esc(r.des)+(r.admName?" · Admin: "+esc(r.admName):"")+"</small></td><td>"+esc(r.type)+"</td><td>"+(r.dates?esc(dtxt(r.dates)):fd(r.from)+" → "+fd(r.to))+"</td><td>"+dayTxt(r)+"</td><td>"+(r.files.length?'<a href="#" class="doc-link" onclick="event.preventDefault();rkcFiles('+i+')">📎 '+r.files.length+'</a>':"—")+'</td><td><span class="tag '+stLabel(r)+'">'+stLabel(r)+'</span></td><td class="row">'+(isAdm()?'<button class="btn'+(r.status=="Pending"?'':' s')+' sm" onclick="review('+i+')">'+(r.status=="Pending"?'Review &amp; Approve':'Review')+'</button>':"")+(isAdm()&&r.status=="Approved"?'<button class="btn s sm dg" onclick="cancelApproved('+i+')">Cancel approval</button>':"")+'<button class="btn s sm" onclick="pr('+i+')">Print</button><button class="btn s sm" onclick="pdf('+i+')">PDF</button><button class="btn s sm'+(pendDel==i?" dg":"")+'" onclick="del('+i+')">'+(pendDel==i?"Confirm delete?":"Delete")+"</button></td></tr>"}).join("")+"</table>"}):'<p style="color:var(--mu)">'+(recs.length?"No applications match the filters.":"No applications yet.")+"</p>";
  $("balList").innerHTML="<table><tr><th>SL</th><th>Employee</th><th>Designation</th><th>ID</th><th>Opening</th><th>Availed</th><th>Pending</th><th>Balance</th><th></th><th></th></tr>"+EMPS.map(function(e,i){return[e,i]}).reverse().filter(function(x){return repEmps().indexOf(x[0])>=0&&(!bq||x[0][0].toLowerCase().indexOf(bq)>=0)}).map(function(x){var e=x[0],i=x[1],n=e[0],b=bal(n);return'<tr><td style="white-space:nowrap">'+slCell(i)+'</td><td class="nm">'+esc(n)+'</td><td><input list="desList" style="width:160px" value="'+esc(empDesignation(n,e[3]))+'"'+(isMainAdmin()?"":" disabled")+' onchange="setDes('+i+',this.value)"></td><td><input style="width:70px" value="'+esc(eid(n))+'"'+(isMainAdmin()?"":" disabled")+' onchange="setOv('+i+',\'id\',this.value)"></td><td><b>'+BASE+'</b></td><td><b>'+rd(BASE-b)+'</b></td><td><input type="number" min="0" step="0.5" style="width:80px" value="'+pendD(n)+'"'+(isMainAdmin()?"":" disabled")+' onchange="setOv('+i+',\'pending\',this.value)"></td><td><b>'+b+'</b></td><td><div class="bar"><i style="width:'+Math.max(0,Math.min(100,b/BASE*100))+'%"></i></div></td><td>'+(isAdm()?'<button class="btn s sm" onclick="delEmp('+i+')">Remove</button>':"")+'</td></tr>'}).join("")+"</table>";
  document.querySelectorAll("#bal .adm").forEach(function(e){e.style.display=isAdm()?"":"none"});
   if(isAdm())$("admBox").innerHTML='<div class="sh">Administrator Access</div><p class="note">Only employees explicitly granted access here can sign in as Admin and use the full Admin interface. All other employees remain standard users.</p><div class="tools"><select id="grantEmp"><option value="">Select an employee to grant Admin access</option>'+EMPS.filter(function(e){return eid(e[0])&&!ADMINS.some(function(a){return String(a.id).toLowerCase()===String(eid(e[0])).toLowerCase()})}).map(function(e){return'<option value="'+esc(eid(e[0]))+'">'+esc(e[0])+' · '+esc(eid(e[0]))+'</option>'}).join("")+'</select><button class="btn" onclick="grantEmployeeAdmin()">Grant Admin Access</button></div><div class="sh" style="margin-top:14px">Current administrators</div><div>'+ADMINS.map(function(a,i){var isRoot=String(a.id).toLowerCase()==="admin";return'<span class="fi">'+esc(a.name)+" · "+esc(a.id)+(isRoot?' <b>(Primary Admin)</b>':' <a href="#" onclick="delAdm('+i+');return false">Revoke access</a>')+'</span>'}).join("")+'</div><div class="sh" style="margin-top:14px">Reset one employee password</div><div class="tools"><select id="rpE">'+EMPS.filter(function(e){return eid(e[0])}).map(function(e){return'<option value="'+esc(eid(e[0]))+'">'+esc(e[0])+'</option>'}).join("")+ADMINS.map(function(a){return'<option value="'+esc(a.id)+'">'+esc(a.name)+' (admin)</option>'}).join("")+'<option value="principal">Principal</option></select><button class="btn s" onclick="resetPw()">Reset to 12345678</button></div>';
@@ -892,7 +895,7 @@ function sheet(r){var a=r.ap||{},h=r.hr||{},sg=r.sig||{},b=(r.status=="Pending"?
  var sgi=function(k,l,x,w){return'<div class="sgi" style="left:'+x+'px;width:'+w+'px"><div class="im">'+(k=="seal"?'<img class="sealimg" src="'+SEALIMG+'">':"")+'</div><div class="lb">'+l+"</div></div>"};
  var p1='<div class="pg p1"><div class="bx" style="left:24px;width:195px;padding:0 6px;font-size:14.5px">CHATTOGRAM BRANCH</div><img class="lg" src="'+LOGO+'"><div class="co">R K CHOWDHURY &amp; CO.</div><div class="ca">CHARTERED ACCOUNTANTS</div><div class="bx" style="left:535px;width:221px">Application No : <b>'+esc(r.no||"")+'</b></div><div class="ttl">LEAVE APPLICATION FORM</div>'+
  A(137,96,"To ,")+A(160,96,"The Managing Partner")+A(179,96,"R K Chowdhury &amp; Co.")+A(198,96,"Chartered Accountants")+A(217,96,"Commercial Court, (2nd Floor)")+A(238,96,"95, Agrabad C/A, Chattogram-4000.")+
- A(128,444,"<span style=\"font-weight:700;font-size:13px\">Admin Name :</span> "+Uc(r.admName||"",205,AL))+A(160,443,"Posting Date : "+U(fdv(r.doa),150))+A(179,443,"File No :"+"_".repeat(22))+A(198,443,"Page No :"+"_".repeat(22))+A(217,446,"SL No &nbsp;:"+"_".repeat(22))+
+ A(128,444,"<span style=\"font-weight:700;font-size:13px\">Admin Name :</span> "+Uc(r.admName||"",205,AL).replace('class="u"','class="u" data-admtop="1"'))+A(160,443,"Posting Date : "+U(fdv(r.doa),150))+A(179,443,"File No :"+"_".repeat(22))+A(198,443,"Page No :"+"_".repeat(22))+A(217,446,"SL No &nbsp;:"+"_".repeat(22))+
  A(277,96,"Name : "+U(r.name,150))+A(299,96,"Designation : "+U(r.des,110))+A(321,96,"ID No : "+U(eid(r.name),146))+
  A(366,96,"Type of Leave:"+TYPES.slice(0,6).map(function(t){return ck(t,t==r.type)}).join(" "))+
  A(388,96,ck("Other:",r.type=="Other")+U(r.other,526))+
@@ -909,9 +912,9 @@ function sheet(r){var a=r.ap||{},h=r.hr||{},sg=r.sig||{},b=(r.status=="Pending"?
  '<div class="s" style="margin-top:16px">2. SUPPORTING DOCUMENTS</div><div>Attach relevant supporting documents where applicable, such as a medical certificate.</div><div>Documents attached: '+ck("Medical certificate",r.med)+ck("Other:",!!r.oth)+U(r.oth,130)+"</div>"+
  '<div class="s" style="margin-top:8px">3. LEAVE EXTENSION / EARLY RETURN</div><div class="j">A written application or letter must be submitted to the Senior Manager or Admin. Prior approval from the Senior Manager or Admin is required before extending leave or changing the approved return date.</div><div>Request type: '+EXT.map(function(t){return ck(t,t==r.xt)}).join("")+"</div><div>Revised date(s): "+U(r.xDates,160)+" &nbsp; Revised Day(s): "+U(r.xDays,160)+"</div>"+
  '<div class="s" style="margin-top:8px">4. APPLICANT DECLARATION</div><div class="j">I declare that the information provided in this application and its attachments is true, complete, and accurate. I understand that providing false or misleading information may result in strict disciplinary action by Management in accordance with company policy.</div>'+
- '<div class="s" style="margin-top:20px">5. APPROVAL STATUS</div><div>Status: '+["Approved","Rejected","Pending"].map(function(x){return ck(x,x==r.status)}).join("")+"</div><div>Approved leave dates: "+(r.dates?"<b>"+esc(dtxt(r.dates).length>80?dtxt(r.dates).slice(0,78)+"…":dtxt(r.dates))+"</b>":"From <b>"+fd(a.f||r.from)+"</b> To <b>"+fd(a.t||r.to)+"</b>")+"</div>"+
- '<div style="margin-top:18px">Approver’s name / designation: '+Uc(a.nm||"",215,AL)+" Date: "+(a.dt?"<b>"+fd(a.dt)+"</b>":"____ / ____ / ______")+"</div><div>Comments: "+U(a.cm,400)+"</div>"+
- '<div class="s" style="margin-top:8px">6. HR / ADMIN USE ONLY</div><div>Leave balance verified: '+ck("Yes",h.bal=="Yes")+ck("No",h.bal=="No")+"</div><div>Attendance record checked: "+ck("Yes",h.att=="Yes")+ck("No",h.att=="No")+" Checked by: "+Uc(h.by||"",170,AL)+"</div><div>Supporting documents received: "+ck("Yes",h.docs=="Yes")+ck("No",h.docs=="No")+ck("N/A",h.docs=="N/A")+"</div><div>Remarks: "+U(h.rm,420)+"</div>"+
+ '<div class="s" style="margin-top:20px">5. APPROVAL STATUS</div><div>Status: '+["Approved","Rejected","Pending"].map(function(x){return ck(x,r.status!="Pending"&&x==r.status)}).join("")+"</div><div>Approved leave dates: "+(r.dates?"<b>"+esc(dtxt(r.dates).length>80?dtxt(r.dates).slice(0,78)+"…":dtxt(r.dates))+"</b>":"From <b>"+fd(a.f||r.from)+"</b> To <b>"+fd(a.t||r.to)+"</b>")+"</div>"+
+ '<div style="margin-top:18px">Approver’s name / designation: '+Uc(a.nm||(r.status=="Pending"?(r.admName||""):""),215,AL)+" Date: "+(a.dt?"<b>"+fd(a.dt)+"</b>":"____ / ____ / ______")+"</div><div>Comments: "+U(a.cm,400)+"</div>"+
+ '<div class="s" style="margin-top:8px">6. HR / ADMIN USE ONLY</div><div>Leave balance verified: '+ck("Yes",h.bal=="Yes")+ck("No",h.bal=="No")+"</div><div>Attendance record checked: "+ck("Yes",h.att=="Yes")+ck("No",h.att=="No")+" Checked by: "+Uc(h.by||(r.status=="Pending"?(r.admName||""):""),170,AL)+"</div><div>Supporting documents received: "+ck("Yes",h.docs=="Yes")+ck("No",h.docs=="No")+ck("N/A",h.docs=="N/A")+"</div><div>Remarks: "+U(h.rm,420)+"</div>"+
  '<div style="margin-top:30px">Admin signature: <span style="display:inline-block;width:240px;height:18px;vertical-align:bottom;border-bottom:1px solid #000"></span>'+" Date: <b>"+fd(a.dt||h.dt||today())+"</b></div></div>";
  return p1+p2}
 function pr(i){doPrint(sheet(recs[i]))}
@@ -1731,13 +1734,19 @@ function noteTxt(c){return String(c||"").replace(/^\[(CANCELLED|PRINCIPAL)\]\s*/
 window.stLabel=function(r){return cancelled(r)?"Cancelled":r.status};
 
 /* ---------- Admin: cancel an approved application ---------- */
-window.cancelApproved=async function(i){
+window.cancelApproved=function(i){
  if(!need())return;var r=recs[i];if(!r||r.status!=="Approved")return;
- var why=prompt("Cancel the approved leave of "+r.name+" ("+fd(r.from)+" → "+fd(r.to)+")?\nThe days go back to the balance and the monthly report updates.\n\nReason:","");
- if(why===null)return;why=why.trim()||"Cancelled by Admin";
- var before=JSON.parse(JSON.stringify(r));r.status="Rejected";r.ap=r.ap||{};r.ap.cm="[CANCELLED] "+why;r.ap.dt=today();r.ap.nm=S.name;
- try{await cloudReview(r);persist();audit("Cancelled approved leave",r.name+" · "+r.type+" · "+r.days+"d");render();toast("Approval cancelled — balance restored, report updated.")}
- catch(e){recs[i]=before;persist();render();toast("Could not cancel: "+(e.message||"Cloud error"))}};
+ $("dlgBody").innerHTML='<h3 style="margin-top:0">Cancel approved leave</h3><p><b>'+esc(r.name)+'</b> · '+esc(r.type)+' · '+fd(r.from)+' → '+fd(r.to)+'</p><p class="note">The days go back to the balance and the monthly report updates. A reason is required.</p><label>Reason for cancellation</label><textarea id="cxWhy" rows="3" style="width:100%" placeholder="Write the reason (required)"></textarea><p class="warn" id="cxMsg"></p><div class="row"><button class="btn dg" id="cxOk" disabled>Cancel approval</button><button class="btn s" id="cxNo">Keep approved</button></div>';
+ var ta=$("cxWhy"),ok=$("cxOk"),msg=$("cxMsg");
+ ta.oninput=function(){ok.disabled=ta.value.trim().length<3;msg.textContent=""};
+ $("cxNo").onclick=function(){$("dlg").close()};
+ ok.onclick=async function(){
+  var why=ta.value.trim();if(why.length<3){msg.textContent="Please write the reason for cancelling.";return}
+  if(!need())return;ok.disabled=true;
+  var before=JSON.parse(JSON.stringify(r));r.status="Rejected";r.ap=r.ap||{};r.ap.cm="[CANCELLED] "+why;r.ap.dt=today();r.ap.nm=S.name;
+  try{await cloudReview(r);persist();audit("Cancelled approved leave",r.name+" · "+r.type+" · "+r.days+"d · Reason: "+why);$("dlg").close();render();toast("Approval cancelled — balance restored, report updated.")}
+  catch(e){recs[i]=before;persist();$("dlg").close();render();toast("Could not cancel: "+(e.message||"Cloud error"))}};
+ if(!$("dlg").open)$("dlg").showModal();setTimeout(function(){ta.focus()},50)};
 
 /* ---------- Notifications ---------- */
 function NK(){return"rkc_nf_"+(S?String(S.id).toLowerCase():"")}
@@ -1988,7 +1997,8 @@ dialog.rv[open]{display:flex;flex-direction:column}
 .rvf{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center;padding:10px 14px;border-top:1px solid var(--bd);background:var(--sf)}
 .rvf .btn{padding:10px 16px}.rvf .ok{background:#21966f;border-color:#21966f;color:#fff;font-weight:700;font-size:15px;padding:12px 22px}.rvf .ok[disabled]{opacity:.45}
 .rvf .no{background:#fff;color:#cf5656;border:2px solid #cf5656;font-weight:700}.rvf .no.arm{background:#cf5656;color:#fff}
-.rvf .sp{margin-right:auto}
+.rvf .sp{margin-right:auto}.admpick{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.admpick button{border:1px solid var(--bd);background:var(--bg);color:inherit;border-radius:999px;padding:6px 12px;font:inherit;font-size:12.5px;cursor:pointer}.admpick button.on{background:var(--ac2);border-color:var(--ac);font-weight:700}.admpick small{color:var(--mu)}
+.rec-sec{margin-top:18px}.rec-sec:first-child{margin-top:0}.rec-sec .sh{display:flex;align-items:center;gap:8px}
 @media(max-width:900px){.rvb{grid-template-columns:1fr}.rvs{position:static;max-height:none}dialog.rv{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0}.rvf .ok{flex:1}}
 </style>
 <script>
@@ -2028,6 +2038,7 @@ window.review=function(i){
   '<div class="row"><button type="button" class="btn s sm" id="rvAll">Select all</button><button type="button" class="btn s sm" id="rvNone">Clear</button></div>'+
   '<div class="rvcnt">Approving <b id="rvN"></b> of '+req.length+' day(s)</div>'+
   '<h4>Remarks (printed on the form)</h4><textarea id="rv_rem" rows="2" placeholder="Optional. Example: 2 days approved, please be back on Sunday.">'+esc(remInit)+'</textarea>'+
+  '<h4>Admin name <small style="font-weight:400;color:var(--mu)">— tap a name (or the Admin Name at the top of the form) to fill “Approved by” and “Checked by”</small></h4><div class="admpick" id="rvAdm"></div>'+
   '<h4>Approved by</h4><input id="rv_nm" list="allNames" value="'+esc(a.nm||d.appr||(S?S.name:""))+'" placeholder="Approver name / designation">'+
   '<details><summary>More options (HR check, adjustments, form no.)</summary><div class="g2">'+
    '<div><label>Approved days (edit only for half-day)</label><input id="rv_al" type="number" step="0.5" min="0"></div>'+
@@ -2042,7 +2053,7 @@ window.review=function(i){
  '<div class="rvf"><button class="btn s sp" id="rvSave" title="Save remarks without approving or rejecting">Save only</button><button class="btn s" id="rvPr">🖨 Print</button><button class="btn no" id="rvRej">Reject</button><button class="btn ok" id="rvOk"></button></div>';
  if(!dd.open)dd.showModal();
  var fr=$$("rvFr"),P=pageCSS();
- fr.srcdoc='<!doctype html><html><head><meta charset="utf-8">'+P.lk+'<style>'+P.css+'</style><style>html,body{margin:0;background:#fff}#sheet{display:block!important;margin:0}#sheet .pg{margin:0!important;border-bottom:6px solid #cfd6e0}</style></head><body><div id="sheet"></div></body></html>';
+ fr.srcdoc='<!doctype html><html><head><meta charset="utf-8">'+P.lk+'<style>'+P.css+'</style><style>html,body{margin:0;background:#fff}#sheet{display:block!important;margin:0}#sheet .pg{margin:0!important;border-bottom:6px solid #cfd6e0}[data-admtop]{cursor:pointer;outline:1px dashed #c99a2e;outline-offset:2px}</style></head><body><div id="sheet"></div></body></html>';
  fr.onload=function(){paint(true)};
  dd.querySelectorAll(".dchip").forEach(function(b){b.onclick=function(){b.classList.toggle("on");b.textContent=(b.classList.contains("on")?"✓ ":"")+chipTxt(b.dataset.d);syncAl();paint()}});
  $$("rvAll").onclick=function(){dd.querySelectorAll(".dchip").forEach(function(b){b.classList.add("on");b.textContent="✓ "+chipTxt(b.dataset.d)});syncAl();paint()};
@@ -2052,11 +2063,17 @@ window.review=function(i){
  $$("rvPr").onclick=function(){doPrint(sheet(draft()))};
  $$("rvOk").onclick=function(){commit("Approved")};
  $$("rvSave").onclick=function(){commit("Pending")};
+ if(r.status==="Approved")$$("rvSave").style.display="none";
+ (function(){var box=$$("rvAdm");box.innerHTML=admChoices(r).map(function(n){return'<button type="button" data-n="'+esc(n)+'">'+esc(n)+(n===r.admName?' <small>(applied to)</small>':"")+'</button>'}).join("")||'<small>No admin names available.</small>';[].forEach.call(box.querySelectorAll("button"),function(b){b.onclick=function(){setAdm(b.dataset.n)}});markAdm($$("rv_nm").value)})();
  $$("rvRej").onclick=function(){var b=$$("rvRej");if(!b.classList.contains("arm")){b.classList.add("arm");b.textContent="Tap again to reject";clearTimeout(armT);armT=setTimeout(function(){b.classList.remove("arm");b.textContent="Reject"},4000);return}commit("Rejected")};
  window.addEventListener("resize",fit);
  dd.addEventListener("close",function(){window.removeEventListener("resize",fit);CUR=null},{once:true});
  syncAl();ui();hydrateThumbs()};
 
+function admChoices(r){var n=[],add=function(v){v=String(v||"").trim();if(v&&n.indexOf(v)<0)n.push(v)};add(r.admName);(ADMINS||[]).forEach(function(a){if(a&&a.name&&!isSysAcc(a.name,a.id))add(a.name)});return n}
+function markAdm(nm){var box=$$("rvAdm");if(!box)return;[].forEach.call(box.querySelectorAll("button"),function(b){b.classList.toggle("on",b.dataset.n===nm)})}
+function setAdm(nm){nm=String(nm||"").trim();if(!nm){toast("No admin name selected on this application.");return}$$("rv_nm").value=nm;$$("rv_hby").value=nm;markAdm(nm);paint(true)}
+function bindAdm(el){var t=el.querySelector("[data-admtop]");if(!t)return;t.title="Click: use this name as Approver and Checked by";t.onclick=function(){if(CUR)setAdm(recs[CUR.i].admName)}}
 function chosen(){return[].map.call(dlg().querySelectorAll(".dchip.on"),function(b){return b.dataset.d}).sort()}
 function syncAl(){var al=$$("rv_al");if(al)al.value=chosen().length;ui()}
 function form(){var v=function(id){var e=$$(id);return e?e.value:""};return{dates:chosen(),al:v("rv_al"),adj:v("rv_adj"),no:v("rv_no"),dt:v("rv_dt"),rem:v("rv_rem").trim(),cm:v("rv_cm").trim(),nm:v("rv_nm").trim(),h:{bal:v("rv_hbal"),att:v("rv_hatt"),docs:v("rv_hdocs"),by:v("rv_hby").trim(),rm:v("rv_hrm").trim()}}}
@@ -2087,7 +2104,7 @@ function applyDecision(r,status,f){
 function draft(){var r=cl(recs[CUR.i]),f=form();applyDecision(r,f.dates.length?"Approved":recs[CUR.i].status,f);return r}
 
 var tp=null;
-function paint(now){if(!CUR)return;clearTimeout(tp);var go=function(){if(!CUR)return;var fr=$$("rvFr"),doc=fr&&fr.contentDocument,el=doc&&doc.getElementById("sheet");if(!el)return;try{el.innerHTML=sheet(draft())}catch(e){console.error(e)}
+function paint(now){if(!CUR)return;clearTimeout(tp);var go=function(){if(!CUR)return;var fr=$$("rvFr"),doc=fr&&fr.contentDocument,el=doc&&doc.getElementById("sheet");if(!el)return;try{el.innerHTML=sheet(draft());bindAdm(el)}catch(e){console.error(e)}
   var im=el.querySelectorAll("img");fit();[].forEach.call(im,function(x){if(!x.complete)x.onload=fit})};if(now)go();else tp=setTimeout(go,120)}
 function fit(){var fr=$$("rvFr"),w=$$("rvW");if(!fr||!w||!fr.contentDocument||!fr.contentDocument.body)return;var box=w.parentNode.clientWidth||794,k=Math.min(1,(box-2)/794);fr.style.width="794px";fr.style.transformOrigin="0 0";fr.style.transform="scale("+k+")";fr.style.height="10px";var h=fr.contentDocument.documentElement.scrollHeight;fr.style.height=h+"px";w.style.width=(794*k)+"px";w.style.height=(h*k)+"px"}
 
@@ -2101,6 +2118,7 @@ function ui(){if(!CUR)return;var r=recs[CUR.i],f=form(),n=f.dates.length,tot=CUR
 async function commit(status){
  if(!CUR||!need())return;var i=CUR.i,f=form();
  if(status==="Approved"&&!f.dates.length){toast("Select at least one day, or press Reject.");return}
+ if(status==="Rejected"&&recs[i].status==="Approved"&&!f.rem&&!f.cm){var rb=$$("rvRej");if(rb){rb.classList.remove("arm");rb.textContent="Reject"}toast("A reason is required to cancel an approval. Write it in Remarks.");var rm=$$("rv_rem");if(rm)rm.focus();return}
  var r=recs[i],before=cl(r),old=r.status;
  applyDecision(r,status,f);
  if(status==="Approved"&&!okBal(r)){recs[i]=before;toast("Cannot approve: days exceed the employee's leave balance. Remove some days or change the leave type.");ui();return}
