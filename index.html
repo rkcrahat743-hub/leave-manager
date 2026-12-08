@@ -507,7 +507,7 @@ function slCell(i){return"<b>"+(EMPS.length-i)+"</b>"}
    return ok({employee:{employeeId:"Admin",name:"Admin",role:"admin",designation:"Admin"},sessionToken:"local",expiresIn:28800});
   }
   if(a==="employee.login"){
-   if(String(p.employeeId).trim().toLowerCase()==="principal"){if(p.password!==pwOf("principal"))return bad("Wrong ID or password.");return ok({employee:{employeeId:"principal",name:"Principal",role:"admin",designation:"Principal"},sessionToken:"local",expiresIn:28800})}
+   if(String(p.employeeId).trim().toLowerCase()==="principal"){if(p.password!==pwOf("principal"))return bad("Wrong ID or password.");return ok({employee:{employeeId:"principal",name:"Principal",role:"employee",designation:"Principal"},sessionToken:"local",expiresIn:28800})}
    var id=String(p.employeeId).trim().toLowerCase(),e=EMPS.filter(function(x){return String(eid(x[0])).toLowerCase()===id})[0],pr=null;
    if(!e)pr=(PRINS||[]).filter(function(x){return String(x.id).toLowerCase()===id})[0];
    if(!e&&!pr)return bad("ID not found: "+String(p.employeeId).trim()+". Check the ID given by Admin.");
@@ -649,6 +649,15 @@ function setPw(id,v){var k=String(id).toLowerCase(),m=ld("rkc_pw","{}");if(v==nu
 function pwDlg(){$("dlgBody").innerHTML='<h3 style="margin-top:0">Change password</h3><div class="grid"><div class="full"><label>Current password</label><input type="password" id="pw0" autocomplete="current-password"></div><div><label>New password</label><input type="password" id="pw1" autocomplete="new-password"></div><div><label>Confirm new password</label><input type="password" id="pw2" autocomplete="new-password"></div></div><p class="warn" id="pwM"></p><div class="row"><button class="btn" onclick="doPw()">Save</button><button class="btn s" onclick="$(\'dlg\').close()">Cancel</button></div>';$ ("dlg").showModal()}
 async function doPw(){var m=$("pwM"),old=$("pw0").value,n=$("pw1").value;if(!S||!S.appwriteSession||!S.appwriteSession.sessionToken){m.textContent="Please log out and sign in again.";return}if(n.length<8){m.textContent="New password must contain at least 8 characters.";return}if(n!==$("pw2").value){m.textContent="Passwords do not match.";return}var b=$("dlgBody").querySelector("button");b.disabled=true;try{await rkcApi({action:"employee.password.change",sessionToken:S.appwriteSession.sessionToken,employeeId:String(S.id),currentPassword:old,newPassword:n});$("dlg").close();toast("Password changed successfully. Use the new password next time.")}catch(e){m.textContent=e.message||"Password change failed."}finally{b.disabled=false}}
 async function resetPw(){if(!need())return;var v=$("rpE").value;if(!v)return;if(String(v).toLowerCase()==="admin"){toast("Primary Admin password cannot be reset here.");return}if(!confirm("Reset this employee password to 12345678?"))return;try{await rkcApi({action:"employee.password.reset",sessionToken:S.appwriteSession.sessionToken,employeeId:v,newPassword:"12345678"});toast("Employee password reset to 12345678")}catch(e){toast(e.message||"Password reset failed.")}}
+function rkcChooseRole(nm){return new Promise(function(res){
+ var card=document.querySelector("#login .card"),fm=$("lgForm");if(!card||!fm){res("admin");return}
+ var old=$("roleBox");if(old)old.remove();fm.style.display="none";
+ var b=document.createElement("div");b.id="roleBox";
+ b.innerHTML='<p style="margin:14px 0 6px;color:#a9c4e6">Welcome, <b style="color:#fff">'+esc(nm||"")+'</b></p><p style="margin:0 0 14px;color:#8fa6c6;font-size:13px">You have both Admin and Student access. How do you want to open the system?</p>'+
+  '<button type="button" class="btn" data-r="admin" style="width:100%;padding:14px;margin-bottom:10px;border-radius:12px;font-weight:700">🛡 Open as Admin</button>'+
+  '<button type="button" class="btn s" data-r="emp" style="width:100%;padding:14px;border-radius:12px;font-weight:700">🎓 Open as Student</button>';
+ card.appendChild(b);
+ [].forEach.call(b.querySelectorAll("button"),function(x){x.onclick=function(){b.remove();fm.style.display="";res(x.dataset.r)}})})}
 async function doLogin(){
  var rawId=$("lgId").value.trim(),pw=$("lgPw").value,m=$("lgMsg"),btn=$("lgGo");
  m.textContent="";
@@ -677,7 +686,7 @@ async function doLogin(){
   S=u;
   try{sessionStorage.setItem("rkc_sess",JSON.stringify(u))}catch(x){m.textContent="Could not store the login session in this browser tab.";S=null;return}
   audit("Login");try{if(window.PasswordCredential&&navigator.credentials&&navigator.credentials.store){await navigator.credentials.store(new PasswordCredential({id:rawId,password:pw,name:p.name||rawId}))}}catch(ce){}setTimeout(function(){var q=document.getElementById("lgPw");if(q)q.value=""},2500);try{await syncCloud()}catch(syncErr){toast("Signed in, but cloud data could not fully sync: "+(syncErr.message||"Connection error"))}
- if(!isAdm()){var me=EMPS.filter(function(e){return String(eid(e[0])).toLowerCase()===String(S.id).toLowerCase()})[0];if(me&&(ov[me[0]]||{}).adm){S.role="admin";S.promoted=true;if(!ADMINS.some(function(a){return String(a.id).toLowerCase()===String(S.id).toLowerCase()})){ADMINS.push({id:String(S.id),name:S.name});saveAdm()}try{sessionStorage.setItem("rkc_sess",JSON.stringify(S))}catch(x){}try{await syncCloud()}catch(e2){}}}
+ if(!isAdm()){var me=EMPS.filter(function(e){return String(eid(e[0])).toLowerCase()===String(S.id).toLowerCase()})[0];if(me&&((ov[me[0]]||{}).adm||ADMINS.some(function(a){return String(a.id).toLowerCase()===String(S.id).toLowerCase()}))&&(await rkcChooseRole(S.name))==="admin"){S.role="admin";S.promoted=true;if(!ADMINS.some(function(a){return String(a.id).toLowerCase()===String(S.id).toLowerCase()})){ADMINS.push({id:String(S.id),name:S.name});saveAdm()}try{sessionStorage.setItem("rkc_sess",JSON.stringify(S))}catch(x){}try{await syncCloud()}catch(e2){}}}
  enter();
  }catch(err){m.textContent="Login failed. Please try again.";}
  finally{btn.disabled=false;btn.textContent="Login";}
@@ -1742,10 +1751,10 @@ window.__MFRX__={core:"MFRX",credit:"Mahtab × Farhan × Rahat"};
 (function(){
 var $=function(i){return document.getElementById(i)};
 function isPrin(){return !!(S&&S.role==="principal")}window.isPrin=isPrin;
-function toPrin(r){var a=String(r.admId||"");return a==="PRINCIPAL"||(isPrin()&&a.toLowerCase()===String(S.id).toLowerCase())}
+function toPrin(r){return r.stg==="prin"}
 function cancelled(r){return r.status==="Rejected"&&/^\[CANCELLED\]/.test((r.ap&&r.ap.cm)||"")}
 function noteTxt(c){return String(c||"").replace(/^\[(CANCELLED|PRINCIPAL)\]\s*/,"")}
-window.stLabel=function(r){return cancelled(r)?"Cancelled":r.status};
+window.stLabel=function(r){return cancelled(r)?"Cancelled":(r.status==="Pending"&&r.stg==="prin"?"Pending (with Principal)":r.status)};
 
 /* ---------- Admin: cancel an approved application ---------- */
 window.cancelApproved=function(i){
@@ -1767,7 +1776,7 @@ function NK(){return"rkc_nf_"+(S?String(S.id).toLowerCase():"")}
 function nload(){try{var o=JSON.parse(localStorage.getItem(NK())||"null");if(o&&o.log)return o}catch(e){}return{log:[]}}
 function nsave(o){try{localStorage.setItem(NK(),JSON.stringify(o))}catch(e){}}
 function events(){var ev=[];recs.forEach(function(r){
- if(isPrin()){if(r.status==="Pending"&&toPrin(r))ev.push({k:"p"+r.n,t:"New application for Principal",m:r.name+" · "+r.type+" · "+r.days+" day(s) · "+fd(r.from)})}
+ if(isPrin()){if(r.status==="Pending"&&toPrin(r))ev.push({k:"p"+r.n,t:"Admin approved — needs your decision",m:r.name+" · "+r.type+" · "+r.days+" day(s) · "+fd(r.from)})}
  else if(isAdm()){if(r.status==="Pending"&&!toPrin(r)&&r.name!==S.name)ev.push({k:"a"+r.n,t:"New leave application",m:r.name+" · "+r.type+" · "+r.days+" day(s)"})}
  else if(S&&r.name===S.name&&r.status!=="Pending"){var l=stLabel(r);ev.push({k:"e"+r.n+l,t:"Your application: "+l,m:r.type+" · "+fd(r.from)+" → "+fd(r.to)+(noteTxt(r.ap&&r.ap.cm)?" · "+noteTxt(r.ap.cm):"")})}});return ev}
 var AC=null,pendAl=false;
@@ -1818,7 +1827,7 @@ function drawPrin(){ensurePanel();var el=$("prinPanel");
  h+=list.length?list.map(function(o){var r=o.r,i=o.i,known=EMPS.some(function(e){return e[0]===r.name}),b=known?bal(r.name):null,d=r.allowed==null?r.days:r.allowed,pending=r.status==="Pending";
   return'<div class="card"><div class="pc-top"><div><b style="font-size:16px">'+esc(r.name)+'</b><small>'+esc(r.des||"")+(r.employeeId?" · ID "+esc(r.employeeId):"")+(r.no?" · No. "+esc(r.no):"")+'</small></div><span class="tag '+stLabel(r)+'">'+stLabel(r)+'</span></div>'+
   '<div class="pc-grid"><div><small>Leave type</small><b>'+esc(r.type)+(r.other?' ('+esc(r.other)+')':'')+'</b></div><div><small>Period</small><b>'+(r.dates?esc(dtxt(r.dates)):fd(r.from)+' → '+fd(r.to))+'</b></div><div><small>Working days</small><b>'+d+'</b></div><div><small>Balance now → after</small><b>'+(known&&r.type!=="Leave Without Pay"?b+' → '+Math.max(0,b-d):(known?b:'—'))+'</b></div></div>'+
-  (r.reason?'<p><small class="note">Reason</small><br>'+esc(r.reason)+'</p>':'')+(r.hand?'<p><small class="note">Handover to</small><br>'+esc(r.hand)+'</p>':'')+(r.rem?'<p><small class="note">Applicant remarks</small><br>'+esc(r.rem)+'</p>':'')+
+  (r.fw?'<p><small class="note">Approved by Admin</small><br><b>'+esc(r.fw.by||"")+'</b> · '+fd(r.fw.dt)+(r.arem?' — '+esc(r.arem):'')+'</p>':'')+(r.reason?'<p><small class="note">Reason</small><br>'+esc(r.reason)+'</p>':'')+(r.hand?'<p><small class="note">Handover to</small><br>'+esc(r.hand)+'</p>':'')+(r.rem?'<p><small class="note">Applicant remarks</small><br>'+esc(r.rem)+'</p>':'')+
   (pending?'<textarea id="pn_'+i+'" rows="2" placeholder="Remark (required if rejecting)"></textarea><div class="row"><button class="btn" onclick="prinDecide('+i+',\'Approved\')">✔ Approve</button><button class="btn s dg" onclick="prinDecide('+i+',\'Rejected\')">✖ Reject</button></div>'
    :'<p class="note">'+(r.ap&&r.ap.dt?'Decided '+fd(r.ap.dt)+'. ':'')+esc(noteTxt(r.ap&&r.ap.cm))+'</p>')+'</div>'}).join(""):'<div class="card"><p class="note" style="margin:0">Nothing here.</p></div>';
  el.innerHTML=h}
@@ -2140,7 +2149,7 @@ function ui(){if(!CUR)return;var r=recs[CUR.i],f=form(),n=f.dates.length,tot=CUR
  $$("rvN").textContent=n;
  var al=(f.al===""||isNaN(+f.al))?n:+f.al,base=(r.status==="Pending"||r.status==="Rejected")?bal(r.name):r.balBefore;
  $$("rvBal").textContent=lwp?"Leave without pay — balance not affected.":"Balance: "+base+" day(s) → "+Math.max(0,base-al+(+f.adj||0))+" after approval";
- var ok=$$("rvOk");ok.disabled=!n;ok.textContent=!n?"Select days to approve":(r.status==="Approved"?"Save changes ("+n+(n<tot?" of "+tot:"")+" day(s))":(n<tot?"Approve "+n+" of "+tot+" days":"Approve "+n+" day(s)"));
+ var ok=$$("rvOk");ok.disabled=!n;ok.textContent=!n?"Select days to approve":(r.status==="Approved"?"Save changes ("+n+(n<tot?" of "+tot:"")+" day(s))":(n<tot?"Approve "+n+" of "+tot+" days":"Approve "+n+" day(s)")+" → Principal");if(r.status==="Pending"&&r.stg==="prin"){ok.disabled=true;ok.textContent="Sent to Principal — waiting"}
  var bn=$$("rvBn");bn.textContent=r.status==="Pending"?"Preview — this is how the form will look when approved ("+n+" day(s)).":(r.status==="Approved"?"Approved form — change the days on the right if needed, then save.":"Currently rejected — preview shows the form if you approve now.")}
 
 async function commit(status){
@@ -2150,33 +2159,39 @@ async function commit(status){
  var r=recs[i],before=cl(r),old=r.status;
  applyDecision(r,status,f);
  if(status==="Approved"&&!okBal(r)){recs[i]=before;toast("Cannot approve: days exceed the employee's leave balance. Remove some days or change the leave type.");ui();return}
+ var fwd=false;
+ if(status==="Approved"&&old!=="Approved"&&!(window.isPrin&&isPrin())){
+  if(old==="Pending"&&before.stg==="prin"){recs[i]=before;toast("Already sent to Principal — waiting for the Principal's decision.");ui();return}
+  r.status="Pending";r.stg="prin";r.fw={by:S.name,nm:f.nm||S.name,dt:today(),at:Date.now(),cm:f.cm||""};r.ap={f:r.from,t:r.to};status="Pending";fwd=true}
  try{await cloudReview(r);var d=defs();if(r.ap&&r.ap.nm)d.appr=r.ap.nm;if(r.hr&&r.hr.by)d.admin=r.hr.by;try{localStorage.setItem("rkc_def",JSON.stringify(d))}catch(e){}
   if(!persist()){recs[i]=before;return}
   if(old!==status)audit("Status "+old+" → "+status,r.name+" · "+r.type+" · "+(status==="Approved"?r.allowed+"/":"")+r.days+"d");
   dlg().close();render();
-  toast(status==="Approved"?"Approved "+(f.dates.length<CUR_REQ(r)?f.dates.length+" of "+CUR_REQ(r)+" day(s)":"")+" — saved; monthly report updated":(status==="Rejected"?"Rejected — saved.":"Saved (still pending)."))}
+  toast(status==="Approved"?"Approved "+(f.dates.length<CUR_REQ(r)?f.dates.length+" of "+CUR_REQ(r)+" day(s)":"")+" — saved; monthly report updated":(status==="Rejected"?"Rejected — saved.":"Saved (still pending)."));
+  if(fwd){audit("Admin approved — sent to Principal",r.name+" · "+r.type+" · "+r.allowed+"/"+r.days+"d");toast("Approved by Admin — sent to Principal for final approval (email going to Principal).");try{if(window.rkcMailNotify)window.rkcMailNotify(r,"principal")}catch(_m){}}}
  catch(e){recs[i]=before;toast("Could not save: "+(e.message||"Cloud error"));render()}}
 function CUR_REQ(r){return reqSet(r).length}
 })();
 </script>
 
 <script>
-/* ===== Instant email notification (Principal + Admin) with official PDF =====
-   Added feature. Does not change any existing function.
-   Flow: Submit -> saved locally (as before) -> same sheet()/html2canvas/jsPDF pipeline builds the PDF
-   in the background -> POST to Apps Script "leave.notify" -> Gmail sends it.
-   Failures never block the application; unsent ones are retried automatically. */
+/* ===== Email notification, 2 steps =====
+   Step 1: employee submits  -> mail to ADMINS (stage "admin")
+   Step 2: admin approves     -> mail to PRINCIPAL only (stage "principal")
+   PDF is built in the background; failures never block, unsent mails retry automatically. */
 (function(){
 var MQ="rkc_mailq",MS="rkc_mailsent",busyM=false;
 function jl(k,d){try{return JSON.parse(localStorage.getItem(k)||"")||d}catch(e){return d}}
 function sl(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-function sent(id){return !!jl(MS,{})[id]}
-function markSent(id){var m=jl(MS,{});m[id]=Date.now();var ks=Object.keys(m);if(ks.length>300){ks.sort(function(a,b){return m[a]-m[b]}).slice(0,ks.length-300).forEach(function(k){delete m[k]})}sl(MS,m)}
-function qAdd(id){var q=jl(MQ,[]);if(q.indexOf(id)<0){q.push(id);sl(MQ,q)}}
-function qDel(id){sl(MQ,jl(MQ,[]).filter(function(x){return x!==id}))}
+function recOf(id){return (window.recs||[]).filter(function(x){return String(x.n)===String(id)})[0]}
+function round(r,st){return st==="principal"?String((r.fw&&r.fw.at)||""):""}
+function keyOf(r,st){return String(r.n)+"|"+st+"|"+round(r,st)}
+function sent(k){var m=jl(MS,{});if(m[k])return true;var p=k.split("|");return p[1]==="admin"&&!!m[p[0]]}
+function markSent(k){var m=jl(MS,{});m[k]=Date.now();var ks=Object.keys(m);if(ks.length>400){ks.sort(function(a,b){return m[a]-m[b]}).slice(0,ks.length-400).forEach(function(x){delete m[x]})}sl(MS,m)}
+function qAdd(it){var q=jl(MQ,[]);if(q.indexOf(it)<0){q.push(it);sl(MQ,q)}}
+function qDel(it){sl(MQ,jl(MQ,[]).filter(function(x){return x!==it}))}
 function b64(blob){return new Promise(function(res,rej){var f=new FileReader();f.onload=function(){res(String(f.result).split(",")[1]||"")};f.onerror=function(){rej(new Error("read"))};f.readAsDataURL(blob)})}
 
-/* Same layout as the PDF button (sheet(r) -> html2canvas -> jsPDF), but returns a Blob and is a little lighter for speed */
 async function mailPdf(r){
  if(!window.html2canvas||!window.jspdf)throw new Error("PDF tools not loaded");
  var el=document.getElementById("sheet");
@@ -2194,35 +2209,37 @@ async function mailPdf(r){
 }
 
 function fdate(x){try{return fd(x)}catch(e){return x||""}}
-async function send(r){
+async function send(r,st){
  var pdf=await mailPdf(r),data=await b64(pdf);
  var fname="Leave_Application_"+String(r.no||r.n).replace(/[^A-Za-z0-9]+/g,"_")+"_"+String(r.name).replace(/[^A-Za-z0-9]+/g,"_")+".pdf";
  if(!window.RKC_CU||!window.RKC_CS)throw new Error("Cloud URL/secret not available");
  var res=await fetch(window.RKC_CU,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},
-  body:JSON.stringify({secret:window.RKC_CS,action:"leave.notify",appId:String(r.n),pdfName:fname,pdfBase64:data,
-   info:{no:r.no||"",name:r.name,des:r.des||"",type:r.type,from:fdate(r.from),to:fdate(r.to),days:r.days,doa:fdate(r.doa),reason:r.reason||""}})});
+  body:JSON.stringify({secret:window.RKC_CS,action:"leave.notify",stage:st,round:round(r,st),appId:String(r.n),pdfName:fname,pdfBase64:data,
+   info:{no:r.no||"",name:r.name,des:r.des||"",type:r.type,from:fdate(r.from),to:fdate(r.to),days:r.days,
+    approvedDays:(st==="principal"?(r.allowed==null?r.days:r.allowed):""),doa:fdate(r.doa),reason:r.reason||"",
+    adminBy:(r.fw&&r.fw.by)||"",adminDate:(r.fw&&r.fw.dt)?fdate(r.fw.dt):"",adminRemark:r.arem||""}})});
  var d=await res.json();
  if(!d||!d.success)throw new Error((d&&d.message)||"Mail error");
  return d
 }
 
-async function run(id){
+async function run(it){
  if(busyM)return false;
- var r=(window.recs||[]).filter(function(x){return String(x.n)===String(id)})[0];
- if(!r||r.status!=="Pending"||sent(String(id))){qDel(String(id));return true}
+ var p=String(it).split("|"),id=p[0],st=p[1]==="principal"?"principal":"admin",r=recOf(id);
+ if(!r||r.status!=="Pending"||(st==="principal"&&r.stg!=="prin")){qDel(it);return true}
+ var k=keyOf(r,st);if(sent(k)){qDel(it);return true}
  busyM=true;
- try{await send(r);markSent(String(id));qDel(String(id));return true}
- catch(e){console.warn("Mail notify:",e&&e.message);qAdd(String(id));return false}
+ try{await send(r,st);markSent(k);qDel(it);return true}
+ catch(e){console.warn("Mail notify:",e&&e.message);qAdd(it);return false}
  finally{busyM=false}
 }
 
-/* called by save() right after the application is stored; never awaited, never throws */
-window.rkcMailNotify=function(r){
- var id=String(r.n);qAdd(id);
- setTimeout(function(){run(id)},0)
+/* save() calls rkcMailNotify(r) -> admins; admin approve calls rkcMailNotify(r,"principal") */
+window.rkcMailNotify=function(r,stage){
+ var it=String(r.n)+"|"+(stage==="principal"?"principal":"admin");qAdd(it);
+ setTimeout(function(){run(it)},0)
 };
 
-/* retry anything still unsent (offline / temporary Google error) */
 function retry(){var q=jl(MQ,[]);if(!q.length||!navigator.onLine)return;
  (function next(i){if(i>=q.length)return;run(q[i]).then(function(){next(i+1)})})(0)}
 window.addEventListener("online",function(){setTimeout(retry,1500)});
