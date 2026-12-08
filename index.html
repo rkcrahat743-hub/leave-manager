@@ -1871,7 +1871,7 @@ function adminExtras(){if(!isAdm()||!$("admBox")||$("prinCard"))return;
 var t0=window.tab;window.tab=function(x){if(isPrin()&&x==="prin"){showPrin();return}var pp=$("prinPanel");if(pp)pp.hidden=true;var nv=document.querySelector("nav");if(nv)nv.style.display="";t0(x)};
 var r0=window.render;window.render=function(){var pp=$("prinPanel");if(isPrin()&&pp&&!pp.hidden){drawPrin();bellUpdate();return}if(pp)pp.hidden=true;var nv=document.querySelector("nav");if(nv)nv.style.display="";r0();adminExtras();bellUpdate()};
 var e0=window.enter;window.enter=function(){e0();mkBell();
- var nv=document.querySelector("nav"),pb=nv&&nv.querySelector('button[data-t="prin"]');if(isPrin()&&nv&&!pb){pb=document.createElement("button");pb.dataset.t="prin";pb.setAttribute("role","tab");pb.textContent="Principal Desk";pb.onclick=function(){tab("prin")};nv.insertBefore(pb,nv.firstChild)}else if(!isPrin()&&pb)pb.remove();if(isPrin())tab("prin");
+ var nv=document.querySelector("nav"),pb=nv&&nv.querySelector('button[data-t="prin"]');if(pb)pb.remove();
  var lo=$("ub").querySelector('a[onclick="logout()"]');if(lo&&rkcDual())lo.insertAdjacentHTML("beforebegin",'<a onclick="rkcSwitchRole()">'+(isAdm()?"Convert to Student":"Convert to Admin")+'</a> ');
  if(isPrin()){document.body.classList.add("is-prin");var ub=$("ub");ub.querySelectorAll(".rolebadge").forEach(function(x){x.remove()});ub.insertAdjacentHTML("afterbegin",'<span class="rolebadge">PRINCIPAL</span>')}else document.body.classList.remove("is-prin");
  rkcNotifCheck();if(isMainAdmin()&&localStorage.getItem("rkc_nov26")!=="1")applyNov(true)};
